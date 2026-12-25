@@ -1704,67 +1704,6 @@ fun SettingsScreen(
                             )
                         }
 
-                        HorizontalDivider(
-                            color = Color.White.copy(alpha = 0.06f),
-                            thickness = 1.dp,
-                            modifier = Modifier.padding(horizontal = 14.dp)
-                        )
-
-                        // Check for Updates Row
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clickable(enabled = !viewModel.isCheckingUpdate) {
-                                    viewModel.checkForUpdates(isManualCheck = true) { hasUpdate, message ->
-                                        Toast.makeText(context, message, Toast.LENGTH_SHORT).show()
-                                    }
-                                }
-                                .padding(14.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.SpaceBetween
-                        ) {
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                Icon(
-                                    imageVector = Icons.Filled.SystemUpdate,
-                                    contentDescription = "Check for Updates",
-                                    tint = CinematicRed,
-                                    modifier = Modifier.size(18.dp)
-                                )
-                                Spacer(modifier = Modifier.width(12.dp))
-                                Column {
-                                    Text(
-                                        text = "Check for Updates",
-                                        fontSize = 15.sp,
-                                        color = TextPrimary,
-                                        fontWeight = FontWeight.SemiBold
-                                    )
-                                    val appVersion = remember {
-                                        try {
-                                            context.packageManager.getPackageInfo(context.packageName, 0).versionName ?: "4.8"
-                                        } catch (e: Exception) { "4.8" }
-                                    }
-                                    Text(
-                                        text = if (viewModel.isCheckingUpdate) "Checking latest version..." else "Current: v$appVersion",
-                                        fontSize = 12.sp,
-                                        color = TextSecondary
-                                    )
-                                }
-                            }
-                            if (viewModel.isCheckingUpdate) {
-                                CircularProgressIndicator(
-                                    modifier = Modifier.size(18.dp),
-                                    color = CinematicRed,
-                                    strokeWidth = 2.dp
-                                )
-                            } else {
-                                Icon(
-                                    imageVector = Icons.Filled.ChevronRight,
-                                    contentDescription = "Check",
-                                    tint = TextSecondary,
-                                    modifier = Modifier.size(18.dp)
-                                )
-                            }
-                        }
                     }
                 }
 

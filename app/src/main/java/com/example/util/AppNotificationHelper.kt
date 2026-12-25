@@ -21,10 +21,8 @@ import java.util.concurrent.TimeUnit
 
 object AppNotificationHelper {
 
-    const val CHANNEL_UPDATES = "anyfilm_updates"
     const val CHANNEL_RECOMMENDATIONS = "anyfilm_recommendations"
 
-    const val EXTRA_OPEN_UPDATE = "extra_open_update"
     const val EXTRA_SUBJECT_ID = "extra_subject_id"
     const val EXTRA_SUBJECT_NAME = "extra_subject_name"
     const val EXTRA_SUBJECT_POSTER = "extra_subject_poster"
@@ -32,7 +30,6 @@ object AppNotificationHelper {
     const val EXTRA_SUBJECT_PROVIDER = "extra_subject_provider"
 
     private const val WELCOME_NOTIFICATION_ID = 9100
-    private const val UPDATE_NOTIFICATION_ID = 9101
     private const val RECOMMENDATION_NOTIFICATION_ID = 9102
 
     private val imageClient by lazy {
@@ -46,16 +43,6 @@ object AppNotificationHelper {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return
         val manager = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
 
-        val updateChannel = NotificationChannel(
-            CHANNEL_UPDATES,
-            "App Updates",
-            NotificationManager.IMPORTANCE_HIGH
-        ).apply {
-            description = "Notifications when a new AnyFilm version is available"
-            enableLights(true)
-            enableVibration(true)
-        }
-
         val recChannel = NotificationChannel(
             CHANNEL_RECOMMENDATIONS,
             "New Movies, Anime & Shows",
@@ -66,7 +53,6 @@ object AppNotificationHelper {
             enableVibration(true)
         }
 
-        manager.createNotificationChannel(updateChannel)
         manager.createNotificationChannel(recChannel)
     }
 
@@ -102,48 +88,6 @@ object AppNotificationHelper {
             .setContentIntent(pendingIntent)
 
         NotificationManagerCompat.from(context).notify(WELCOME_NOTIFICATION_ID, builder.build())
-    }
-
-    fun showAppUpdateNotification(
-        context: Context,
-        versionName: String,
-        changelog: String
-    ) {
-        if (!hasNotificationPermission(context)) return
-        ensureChannels(context)
-
-        val intent = Intent(context, MainActivity::class.java).apply {
-            flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP
-            putExtra(EXTRA_OPEN_UPDATE, true)
-        }
-
-        val pendingIntent = PendingIntent.getActivity(
-            context,
-            UPDATE_NOTIFICATION_ID,
-            intent,
-            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
-        )
-
-        val summary = changelog
-            .lineSequence()
-            .map { it.trim() }
-            .firstOrNull { it.isNotEmpty() }
-            ?: "Tap to download and install the latest version."
-
-        val builder = NotificationCompat.Builder(context, CHANNEL_UPDATES)
-            .setSmallIcon(R.mipmap.ic_launcher)
-            .setContentTitle("AnyFilm v$versionName Update Available")
-            .setContentText(summary)
-            .setStyle(
-                NotificationCompat.BigTextStyle()
-                    .bigText(changelog.ifBlank { summary })
-            )
-            .setPriority(NotificationCompat.PRIORITY_HIGH)
-            .setDefaults(NotificationCompat.DEFAULT_ALL)
-            .setAutoCancel(true)
-            .setContentIntent(pendingIntent)
-
-        NotificationManagerCompat.from(context).notify(UPDATE_NOTIFICATION_ID, builder.build())
     }
 
     fun showNewReleaseNotification(

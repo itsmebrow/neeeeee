@@ -27,9 +27,7 @@ class PreferencesManager(context: Context) {
         const val KEY_CASTLE_AUTH_TOKEN = "castle_auth_token"
         const val KEY_CASTLE_USER_ID = "castle_user_id"
         const val KEY_CASTLE_USER_INFO = "castle_user_info"
-        const val KEY_NOTIF_UPDATES_ENABLED = "notif_updates_enabled"
         const val KEY_NOTIF_RECS_ENABLED = "notif_recs_enabled"
-        const val KEY_LAST_NOTIFIED_UPDATE_CODE = "last_notified_update_code"
         const val KEY_LAST_REC_NOTIF_TIME = "last_rec_notif_time"
         const val KEY_NOTIFIED_REC_IDS = "notified_rec_ids"
         const val KEY_WELCOME_NOTIF_SENT = "welcome_notif_sent"
@@ -60,17 +58,9 @@ class PreferencesManager(context: Context) {
         get() = prefs.getBoolean(KEY_WELCOME_NOTIF_SENT, false)
         set(value) = prefs.edit().putBoolean(KEY_WELCOME_NOTIF_SENT, value).apply()
 
-    var notificationsUpdateEnabled: Boolean
-        get() = prefs.getBoolean(KEY_NOTIF_UPDATES_ENABLED, true)
-        set(value) = prefs.edit().putBoolean(KEY_NOTIF_UPDATES_ENABLED, value).apply()
-
     var notificationsRecommendationsEnabled: Boolean
         get() = prefs.getBoolean(KEY_NOTIF_RECS_ENABLED, true)
         set(value) = prefs.edit().putBoolean(KEY_NOTIF_RECS_ENABLED, value).apply()
-
-    var lastNotifiedUpdateVersionCode: Int
-        get() = prefs.getInt(KEY_LAST_NOTIFIED_UPDATE_CODE, 0)
-        set(value) = prefs.edit().putInt(KEY_LAST_NOTIFIED_UPDATE_CODE, value).apply()
 
     var lastRecommendationNotificationTime: Long
         get() = prefs.getLong(KEY_LAST_REC_NOTIF_TIME, 0L)

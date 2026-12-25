@@ -90,7 +90,6 @@ class MovieViewModel(application: Application) : AndroidViewModel(application) {
 
     val maxParallelDownloads: Int get() = downloadsViewModel.maxParallelDownloads
     val maxConcurrentConnections: Int get() = downloadsViewModel.maxConcurrentConnections
-    val notificationsUpdateEnabled: Boolean get() = settingsViewModel.notificationsUpdateEnabled
     val notificationsRecommendationsEnabled: Boolean get() = settingsViewModel.notificationsRecommendationsEnabled
 
     var detectedDeviceIso: String
@@ -99,7 +98,6 @@ class MovieViewModel(application: Application) : AndroidViewModel(application) {
 
     fun hasShownMxGeoWarning(): Boolean = settingsViewModel.hasShownMxGeoWarning()
     fun markMxGeoWarningShown() = settingsViewModel.markMxGeoWarningShown()
-    fun setUpdateNotificationsEnabled(enabled: Boolean) = settingsViewModel.setUpdateNotificationsEnabled(enabled)
     fun setRecommendationNotificationsEnabled(enabled: Boolean) = settingsViewModel.setRecommendationNotificationsEnabled(enabled)
     fun setParallelDownloads(value: Int) = downloadsViewModel.setParallelDownloads(value)
     fun setConcurrentConnections(value: Int) = downloadsViewModel.setConcurrentConnections(value)
@@ -507,14 +505,6 @@ class MovieViewModel(application: Application) : AndroidViewModel(application) {
         get() = downloadsViewModel.playingDownloadedFile
         set(value) { downloadsViewModel.playingDownloadedFile = value }
 
-    // App In-App Update Delegations
-    var availableUpdateInfo: AppUpdateInfo?
-        get() = settingsViewModel.availableUpdateInfo
-        set(value) { settingsViewModel.availableUpdateInfo = value }
-    val isCheckingUpdate: Boolean get() = settingsViewModel.isCheckingUpdate
-    val isDownloadingUpdate: Boolean get() = settingsViewModel.isDownloadingUpdate
-    val updateDownloadProgress: Int get() = settingsViewModel.updateDownloadProgress
-    val updateStatusMessage: String get() = settingsViewModel.updateStatusMessage
     init {
         com.example.data.network.MxPlayerNetworkClient.init(application)
         viewModelScope.launch {
@@ -552,7 +542,6 @@ class MovieViewModel(application: Application) : AndroidViewModel(application) {
         loadSearchSuggestions()
         refreshWatchlist()
         scanDownloadedFiles()
-        checkForUpdates(isManualCheck = false)
         fetchRemoteAdConfig()
         scheduleBackgroundNotifications()
     }
@@ -570,11 +559,6 @@ class MovieViewModel(application: Application) : AndroidViewModel(application) {
 
     fun handleNotificationIntent(intent: android.content.Intent?) {
         if (intent == null) return
-        if (intent.getBooleanExtra(com.example.util.AppNotificationHelper.EXTRA_OPEN_UPDATE, false)) {
-            intent.removeExtra(com.example.util.AppNotificationHelper.EXTRA_OPEN_UPDATE)
-            checkForUpdates(isManualCheck = true)
-            return
-        }
         val subjectId = intent.getStringExtra(com.example.util.AppNotificationHelper.EXTRA_SUBJECT_ID) ?: return
         val name = intent.getStringExtra(com.example.util.AppNotificationHelper.EXTRA_SUBJECT_NAME) ?: return
         val poster = intent.getStringExtra(com.example.util.AppNotificationHelper.EXTRA_SUBJECT_POSTER) ?: ""
@@ -594,12 +578,6 @@ class MovieViewModel(application: Application) : AndroidViewModel(application) {
             )
         )
     }
-
-    fun checkForUpdates(isManualCheck: Boolean = false, onComplete: ((Boolean, String) -> Unit)? = null) =
-        settingsViewModel.checkForUpdates(isManualCheck, onComplete)
-
-    fun downloadAndInstallUpdate(context: android.content.Context, downloadUrl: String) =
-        settingsViewModel.downloadAndInstallUpdate(context, downloadUrl)
 
     fun scanDownloadedFiles() = downloadsViewModel.scanDownloadedFiles()
     fun switchProvider(provider: String) {
