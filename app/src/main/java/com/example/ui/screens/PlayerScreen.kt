@@ -259,6 +259,36 @@ object VideoCacheManager {
 }
 
 
+fun buildPlayerDebugJson(
+    activeUrl: String,
+    selectedQuality: String,
+    exoVideoWidth: Int,
+    exoVideoHeight: Int,
+    streams: List<StreamItem>,
+    cookie: String
+): String {
+    val streamsArray = org.json.JSONArray()
+    streams.forEach { stream ->
+        streamsArray.put(
+            org.json.JSONObject().apply {
+                put("quality", stream.quality)
+                put("url", stream.url)
+                put("size", stream.size)
+                put("cookie", stream.cookie)
+            }
+        )
+    }
+    return org.json.JSONObject().apply {
+        put("activeUrl", activeUrl)
+        put("selectedQuality", selectedQuality)
+        put("exoVideoWidth", exoVideoWidth)
+        put("exoVideoHeight", exoVideoHeight)
+        put("exoVideoSize", "${exoVideoWidth}x${exoVideoHeight}")
+        put("cookie", cookie)
+        put("streams", streamsArray)
+    }.toString(2)
+}
+
 @OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
 @Composable
 fun PlayerScreen(viewModel: MovieViewModel) {
@@ -560,15 +590,67 @@ fun PlayerScreen(viewModel: MovieViewModel) {
     // Bumps the media LaunchedEffect keys so a re-resolved (possibly identical) URL is rebuilt too
     var mediaRebuildTick by remember { mutableStateOf(0) }
 
+    var exoVideoWidth by remember { mutableStateOf(0) }
+    var exoVideoHeight by remember { mutableStateOf(0) }
+
     // Reset retry allowance whenever a new episode/media source becomes active
     LaunchedEffect(viewModel.currentEpisode?.episodeId, streamUrl) {
         streamRetryKey = viewModel.currentEpisode?.episodeId ?: streamUrl
         streamRetryCount = 0
+        exoVideoWidth = 0
+        exoVideoHeight = 0
+    }
+
+    fun copyDebugJson() {
+        val activeStream = viewModel.selectedStream
+        val currentMediaUri = exoPlayer.currentMediaItem?.localConfiguration?.uri?.toString()
+            ?.takeIf { it.isNotEmpty() && it != "http://dummy.mp4" }
+        val activeUrl = currentMediaUri ?: streamUrl.ifEmpty { activeStream?.url ?: rawUrl }
+        val selectedQuality = activeStream?.quality?.takeIf { it.isNotEmpty() } ?: "Auto"
+        val selectedVideoFormat = exoPlayer.currentTracks.groups
+            .asSequence()
+            .filter { it.type == androidx.media3.common.C.TRACK_TYPE_VIDEO }
+            .flatMap { group ->
+                (0 until group.length).asSequence()
+                    .filter { group.isTrackSelected(it) }
+                    .map { group.getTrackFormat(it) }
+            }
+            .firstOrNull()
+        val liveWidth = exoPlayer.videoSize.width.takeIf { it > 0 }
+            ?: exoVideoWidth.takeIf { it > 0 }
+            ?: (selectedVideoFormat?.width?.takeIf { it > 0 } ?: 0)
+        val liveHeight = exoPlayer.videoSize.height.takeIf { it > 0 }
+            ?: exoVideoHeight.takeIf { it > 0 }
+            ?: (selectedVideoFormat?.height?.takeIf { it > 0 } ?: 0)
+        val cookieValue = activeStream?.cookie ?: selectedCookie
+        val debugJson = buildPlayerDebugJson(
+            activeUrl = activeUrl,
+            selectedQuality = selectedQuality,
+            exoVideoWidth = liveWidth,
+            exoVideoHeight = liveHeight,
+            streams = playInfo.streamList,
+            cookie = cookieValue
+        )
+        val clipboard = context.getSystemService(android.content.Context.CLIPBOARD_SERVICE) as? android.content.ClipboardManager
+        val clip = android.content.ClipData.newPlainText("Player Debug JSON", debugJson)
+        clipboard?.setPrimaryClip(clip)
+        Toast.makeText(
+            context,
+            "Debug JSON copied (${liveWidth}x${liveHeight})",
+            Toast.LENGTH_SHORT
+        ).show()
     }
 
     // Sync native playlist next/prev buttons transitions with ViewModel selections & W2G Live Sync
     DisposableEffect(exoPlayer) {
         val listener = object : androidx.media3.common.Player.Listener {
+            override fun onVideoSizeChanged(videoSize: androidx.media3.common.VideoSize) {
+                if (videoSize.width > 0 || videoSize.height > 0) {
+                    exoVideoWidth = videoSize.width
+                    exoVideoHeight = videoSize.height
+                }
+            }
+
             override fun onPlayWhenReadyChanged(playWhenReady: Boolean, reason: Int) {
                 viewModel.isPlaying = playWhenReady
                 // Live Sync: If host, broadcast play/pause state and current position
@@ -1859,6 +1941,36 @@ fun PlayerScreen(viewModel: MovieViewModel) {
                                             modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
                                         )
                                     }
+
+                                    // 1-tap Debug JSON Copy Button
+                                    Surface(
+                                        shape = RoundedCornerShape(4.dp),
+                                        color = Color(0xFF0EA5E9).copy(alpha = 0.25f),
+                                        border = BorderStroke(1.dp, Color(0xFF38BDF8).copy(alpha = 0.7f)),
+                                        modifier = Modifier
+                                            .padding(horizontal = 4.dp)
+                                            .clip(RoundedCornerShape(4.dp))
+                                            .clickable { copyDebugJson() }
+                                    ) {
+                                        Row(
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                                        ) {
+                                            Icon(
+                                                imageVector = Icons.Filled.ContentCopy,
+                                                contentDescription = "Copy Debug JSON",
+                                                tint = Color.White,
+                                                modifier = Modifier.size(11.dp)
+                                            )
+                                            Spacer(modifier = Modifier.width(3.dp))
+                                            Text(
+                                                text = "JSON",
+                                                color = Color.White,
+                                                fontSize = 10.sp,
+                                                fontWeight = FontWeight.Bold
+                                            )
+                                        }
+                                    }
                                 }
                             }
 
@@ -2243,6 +2355,36 @@ fun PlayerScreen(viewModel: MovieViewModel) {
                                                     fontWeight = FontWeight.Bold
                                                 )
                                             }
+                                        }
+                                    }
+
+                                    // 1-tap Debug JSON Copy Button
+                                    Surface(
+                                        shape = RoundedCornerShape(4.dp),
+                                        color = Color(0xFF0EA5E9).copy(alpha = 0.25f),
+                                        border = BorderStroke(1.dp, Color(0xFF38BDF8).copy(alpha = 0.7f)),
+                                        modifier = Modifier
+                                            .padding(horizontal = 4.dp)
+                                            .clip(RoundedCornerShape(4.dp))
+                                            .clickable { copyDebugJson() }
+                                    ) {
+                                        Row(
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                                        ) {
+                                            Icon(
+                                                imageVector = Icons.Filled.ContentCopy,
+                                                contentDescription = "Copy Debug JSON",
+                                                tint = Color.White,
+                                                modifier = Modifier.size(11.dp)
+                                            )
+                                            Spacer(modifier = Modifier.width(3.dp))
+                                            Text(
+                                                text = "JSON",
+                                                color = Color.White,
+                                                fontSize = 10.sp,
+                                                fontWeight = FontWeight.Bold
+                                            )
                                         }
                                     }
 
